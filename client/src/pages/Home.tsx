@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useMatches } from "@/hooks/use-matches";
 import { usePlayers } from "@/hooks/use-players";
-import { ArrowRight, Trophy, Calendar, Star } from "lucide-react";
+import { ArrowRight, Trophy, Calendar, Star, Users } from "lucide-react";
 import { Link } from "wouter";
 
 export default function Home() {
