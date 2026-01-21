@@ -112,7 +112,24 @@ export const insertPlayerSchema = createInsertSchema(players).omit({
   runsScored: true, 
   wicketsTaken: true 
 });
+
 export const insertMatchSchema = createInsertSchema(matches).omit({ id: true });
+export const conversations = pgTable("conversations", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// --- Messages ---
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id")
+    .notNull()
+    .references(() => conversations.id, { onDelete: "cascade" }),
+  role: text("role").notNull(), // user | assistant | admin
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
 export const insertPerformanceSchema = createInsertSchema(performances).omit({ id: true });
 export const insertAchievementSchema = createInsertSchema(achievements).omit({ id: true });
 
@@ -124,9 +141,24 @@ export type Performance = typeof performances.$inferSelect;
 export type InsertPerformance = z.infer<typeof insertPerformanceSchema>;
 export type Achievement = typeof achievements.$inferSelect;
 export type InsertAchievement = z.infer<typeof insertAchievementSchema>;
+export type Conversation = typeof conversations.$inferSelect;
+export type Message = typeof messages.$inferSelect;
 
 // Detailed performance type for API responses
 export type PerformanceWithDetails = Performance & {
   player?: Player;
   match?: Match;
 };
+
+export const conversationsRelations = relations(conversations, ({ many }) => ({
+  messages: many(messages),
+}));
+
+export const messagesRelations = relations(messages, ({ one }) => ({
+  conversation: one(conversations, {
+    fields: [messages.conversationId],
+    references: [conversations.id],
+  }),
+}));
+
+
