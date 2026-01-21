@@ -38,6 +38,8 @@ export const matches = pgTable("matches", {
   matchType: text("match_type").notNull(), // T20, ODI, Test, Friendly
   scoreSummary: text("score_summary"), // e.g., "Azam CC 150/4 vs Opponent 140/9"
   isHome: boolean("is_home").default(true),
+  scorecardImageUrl: text("scorecard_image_url"), // Added for image upload
+  isLive: boolean("is_live").default(false), // Added for live match status
 });
 
 export const matchesRelations = relations(matches, ({ many }) => ({
@@ -93,6 +95,7 @@ export const achievements = pgTable("achievements", {
   date: date("date"),
   season: text("season"),
   isClubRecord: boolean("is_club_record").default(false),
+  isHallOfFame: boolean("is_hall_of_fame").default(false), // Added for Hall of Fame
 });
 
 export const achievementsRelations = relations(achievements, ({ one }) => ({

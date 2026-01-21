@@ -135,6 +135,22 @@ export const api = {
         401: errorSchemas.unauthorized,
       },
     },
+    // New endpoint for scorecard OCR
+    uploadScorecard: {
+      method: 'POST' as const,
+      path: '/api/matches/:id/scorecard/upload',
+      input: z.object({
+        image: z.string(), // Base64 or URL
+      }),
+      responses: {
+        200: z.object({
+          performances: z.array(insertPerformanceSchema),
+          summary: z.string().optional(),
+        }),
+        400: errorSchemas.validation,
+        500: errorSchemas.internal,
+      },
+    }
   },
   performances: {
     create: {

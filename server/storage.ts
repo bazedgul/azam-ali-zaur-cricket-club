@@ -33,6 +33,7 @@ export interface IStorage {
 
   // Achievements
   getAchievements(): Promise<(Achievement & { player?: Player })[]>;
+  getHallOfFame(): Promise<(Achievement & { player?: Player })[]>; // New
   createAchievement(achievement: InsertAchievement): Promise<Achievement>;
   deleteAchievement(id: number): Promise<void>;
   
@@ -173,18 +174,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async bulkUpsertPerformances(perfs: InsertPerformance[]): Promise<Performance[]> {
-    // Drizzle doesn't have a simple bulk upsert that returns all rows easily across DBs,
-    // but for Postgres we can loop or use specific syntax. simpler to loop for now given scale.
-    // Or simpler: delete all for match and re-insert?
-    // Let's iterate for safety and cache update.
-    
     const results: Performance[] = [];
     
-    // Group by matchId to efficiently manage updates?
-    // For now, assume these are for a specific match usually.
-    
     for (const p of perfs) {
-      // Check if exists
       const existing = await db.select().from(performances)
         .where(and(
           eq(performances.matchId, p.matchId),
@@ -218,6 +210,22 @@ export class DatabaseStorage implements IStorage {
     })
     .from(achievements)
     .leftJoin(players, eq(achievements.playerId, players.id))
+    .orderBy(desc(achievements.date));
+    
+    return res.map(row => ({
+      ...row.achievement,
+      player: row.player || undefined
+    }));
+  }
+
+  async getHallOfFame(): Promise<(Achievement & { player?: Player })[]> {
+    const res = await db.select({
+      achievement: achievements,
+      player: players
+    })
+    .from(achievements)
+    .leftJoin(players, eq(achievements.playerId, players.id))
+    .where(eq(achievements.isHallOfFame, true))
     .orderBy(desc(achievements.date));
     
     return res.map(row => ({

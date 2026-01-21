@@ -5,6 +5,10 @@ import { api, errorSchemas } from "@shared/routes";
 import { insertPlayerSchema, insertMatchSchema, insertPerformanceSchema, insertAchievementSchema } from "@shared/schema";
 import { z } from "zod";
 import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
+import { registerChatRoutes } from "./replit_integrations/chat";
+import { registerImageRoutes } from "./replit_integrations/image";
+import { registerAudioRoutes } from "./replit_integrations/audio";
+import { openai } from "./replit_integrations/image"; // Re-using openai client
 
 export async function registerRoutes(
   httpServer: Server,
@@ -13,6 +17,9 @@ export async function registerRoutes(
   // Setup Replit Auth first
   await setupAuth(app);
   registerAuthRoutes(app);
+  registerChatRoutes(app);
+  registerImageRoutes(app);
+  registerAudioRoutes(app);
 
   // --- Players ---
   app.get(api.players.list.path, async (req, res) => {
@@ -33,15 +40,13 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Player not found" });
       }
 
-      // Get stats details
       const performances = await storage.getPerformancesByPlayerId(id);
       
-      // Calculate derived stats
       const stats = {
         batting: {
           innings: performances.filter(p => p.runs !== null).length,
           runs: performances.reduce((sum, p) => sum + (p.runs || 0), 0),
-          average: 0, // Calculate properly
+          average: 0, 
           highest: Math.max(...performances.map(p => p.runs || 0), 0),
           fifties: performances.filter(p => (p.runs || 0) >= 50 && (p.runs || 0) < 100).length,
           hundreds: performances.filter(p => (p.runs || 0) >= 100).length,
@@ -49,8 +54,8 @@ export async function registerRoutes(
         bowling: {
           overs: performances.reduce((sum, p) => sum + Number(p.overs || 0), 0),
           wickets: performances.reduce((sum, p) => sum + (p.wickets || 0), 0),
-          economy: 0, // Calculate properly
-          best: "0/0" // Calculate properly
+          economy: 0,
+          best: "0/0"
         },
         fielding: {
           catches: performances.reduce((sum, p) => sum + (p.catches || 0), 0),
@@ -59,7 +64,6 @@ export async function registerRoutes(
         }
       };
 
-      // Simple avg calculation
       const outs = performances.filter(p => p.runs !== null && !p.isNotOut).length;
       stats.batting.average = outs > 0 ? Number((stats.batting.runs / outs).toFixed(2)) : stats.batting.runs;
 
@@ -158,16 +162,62 @@ export async function registerRoutes(
       res.status(500).json({ message: "Failed to update match" });
     }
   });
+  
+  // OCR Endpoint
+  app.post(api.matches.uploadScorecard.path, isAuthenticated, async (req, res) => {
+    try {
+      const { image } = req.body;
+      if (!image) return res.status(400).json({ message: "Image required" });
+
+      // Use OpenAI GPT-4o for OCR
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "Analyze this cricket scorecard. Extract player performances and match summary. Return JSON with 'performances' (array of {playerName, runs, balls, wickets, overs}) and 'summary' (string)." },
+              { type: "image_url", image_url: { url: image } }
+            ],
+          },
+        ],
+        response_format: { type: "json_object" },
+      });
+
+      const result = JSON.parse(response.choices[0].message.content || "{}");
+      
+      // Attempt to map player names to IDs (fuzzy match would be better, but exact for now)
+      const allPlayers = await storage.getPlayers();
+      const mappedPerformances = (result.performances || []).map((p: any) => {
+        const player = allPlayers.find(pl => pl.name.toLowerCase() === p.playerName.toLowerCase());
+        return {
+          playerId: player?.id, // May be undefined if not found, frontend should handle
+          runs: p.runs || 0,
+          ballsFaced: p.balls || 0,
+          wickets: p.wickets || 0,
+          overs: p.overs || "0",
+          matchId: parseInt(req.params.id),
+          // ... other fields
+        };
+      });
+
+      res.json({
+        performances: mappedPerformances,
+        summary: result.summary
+      });
+
+    } catch (error) {
+      console.error("OCR Error:", error);
+      res.status(500).json({ message: "Failed to process scorecard" });
+    }
+  });
 
   // --- Performances ---
   app.post(api.performances.bulkUpdate.path, isAuthenticated, async (req, res) => {
     try {
       const matchId = parseInt(req.params.matchId);
       const input = z.array(insertPerformanceSchema).parse(req.body);
-      
-      // Ensure matchId matches
       const sanitizedInput = input.map(p => ({ ...p, matchId }));
-      
       const results = await storage.bulkUpsertPerformances(sanitizedInput);
       res.json(results);
     } catch (err) {
@@ -299,6 +349,15 @@ async function seedDatabase() {
       isClubRecord: true
     });
     
+    // Hall of Fame Seeding
+    await storage.createAchievement({
+      title: "Legend of the Club",
+      description: "Awarded to Azam Ali for 10 years of service",
+      playerId: azam.id,
+      isHallOfFame: true,
+      season: "2024"
+    });
+
     console.log("Database seeded!");
   }
 }

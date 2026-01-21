@@ -12,10 +12,14 @@ import Home from "@/pages/Home";
 import PlayerList from "@/pages/player-list";
 import PlayerDetail from "@/pages/player-detail";
 import MatchList from "@/pages/match-list";
+import StatsCenter from "@/pages/stats-center";
+import HallOfFame from "@/pages/hall-of-fame";
 
 // Admin Pages
 import AdminDashboard from "@/pages/admin/dashboard";
 import PlayerForm from "@/pages/admin/player-form";
+// Placeholders for other admin pages would go here in a real large app
+// but we'll stick to what we generated + placeholders for non-generated ones
 
 // Protected Route Wrapper
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -30,8 +34,6 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   }
 
   if (!isAuthenticated) {
-    // Redirect to login handled by useAuth or component logic usually, 
-    // but here we can just show a "Not Authorized" or redirect.
     window.location.href = "/api/login";
     return null;
   }
@@ -47,15 +49,18 @@ function Router() {
       <Route path="/players" component={PlayerList} />
       <Route path="/players/:id" component={PlayerDetail} />
       <Route path="/matches" component={MatchList} />
-      <Route path="/matches/:id" component={() => <div>Match Detail Coming Soon</div>} />
-      <Route path="/records" component={() => <div>Records Coming Soon</div>} />
+      <Route path="/stats" component={StatsCenter} />
+      <Route path="/hall-of-fame" component={HallOfFame} />
+      
+      <Route path="/matches/:id" component={() => <div className="p-8 text-center">Match Detail Page (To be implemented)</div>} />
+      <Route path="/players/compare" component={() => <div className="p-8 text-center">Comparison Tool (To be implemented)</div>} />
 
       {/* Admin Routes */}
       <Route path="/admin">
         <ProtectedRoute component={AdminDashboard} />
       </Route>
       <Route path="/admin/players">
-        <ProtectedRoute component={() => <div>Manage Players List Coming Soon</div>} />
+        <ProtectedRoute component={() => <div className="p-8">Player List Management (To be implemented)</div>} />
       </Route>
       <Route path="/admin/players/new">
         <ProtectedRoute component={PlayerForm} />
@@ -64,10 +69,13 @@ function Router() {
         <ProtectedRoute component={PlayerForm} />
       </Route>
       <Route path="/admin/matches">
-        <ProtectedRoute component={() => <div>Manage Matches List Coming Soon</div>} />
+        <ProtectedRoute component={() => <div className="p-8">Match List Management (To be implemented)</div>} />
       </Route>
       <Route path="/admin/matches/new">
-        <ProtectedRoute component={() => <div>Add Match Form Coming Soon</div>} />
+        <ProtectedRoute component={() => <div className="p-8">Match Form (To be implemented)</div>} />
+      </Route>
+      <Route path="/admin/achievements">
+         <ProtectedRoute component={() => <div className="p-8">Achievement Form (To be implemented)</div>} />
       </Route>
       
       {/* 404 */}
